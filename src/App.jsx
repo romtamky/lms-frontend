@@ -680,7 +680,7 @@ function HomePage({ user, onLogout }) {
 }
 
 // ==========================================
-// TRANG 3: CHI TIẾT BÀI HỌC (ĐÃ SỬA GIAO DIỆN KIỂM TRA MỚI 20s/CÂU)
+// TRANG 3: CHI TIẾT BÀI HỌC (ĐÃ SỬA LỖI NHỊP PING 5 GIÂY)
 // ==========================================
 function LessonPage({ user }) {
   const { id } = useParams();
@@ -759,6 +759,7 @@ function LessonPage({ user }) {
     };
   }, []);
 
+  // 🛠️ GỬI PING MỖI 5 GIÂY KHI VIDEO ĐANG PHÁT (ĐÃ BỎ maxWatched ĐỂ KHÔNG BỊ RESET)
   useEffect(() => {
     const interval = setInterval(() => {
       if (videoRef.current && !videoRef.current.paused) {
@@ -1100,12 +1101,12 @@ function LessonPage({ user }) {
 }
 
 // ==========================================
-// TRANG 4: ADMIN PANEL (QUẢN TRỊ BÀI HỌC + BÁO CÁO THỜI GIAN HỌC)
+// TRANG 4: ADMIN PANEL (QUẢN TRỊ BÀI HỌC + BÁO CÁO THEO NGÔN NGỮ)
 // ==========================================
 function AdminPage({ user }) {
   if (user.role !== "admin") return <Navigate to="/" />;
 
-  const [activeTab, setActiveTab] = useState("lessons"); // "lessons" | "report"
+  const [activeTab, setActiveTab] = useState("lessons");
 
   const [adminLessons, setAdminLessons] = useState([]);
   const [languages, setLanguages] = useState([]);
@@ -1126,10 +1127,11 @@ function AdminPage({ user }) {
     },
   ]);
 
-  // 🛠️ STATE CHO BÁO CÁO THỜI GIAN HỌC
+  // 🛠️ STATE CHO BÁO CÁO THỜI GIAN HỌC THEO NGÔN NGỮ
   const [usersList, setUsersList] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState("");
-  const [reportPeriod, setReportPeriod] = useState("day"); // day | week | month | year
+  const [reportPeriod, setReportPeriod] = useState("day");
+  const [reportLanguageId, setReportLanguageId] = useState("");
   const [reportData, setReportData] = useState(null);
   const [loadingReport, setLoadingReport] = useState(false);
 
@@ -1169,19 +1171,19 @@ function AdminPage({ user }) {
       .catch(console.error);
   };
 
-  // Tự động tải báo cáo khi đổi tài khoản hoặc đổi mốc thời gian
   useEffect(() => {
     if (activeTab === "report" && selectedUserId) {
       setLoadingReport(true);
+      const langQuery = reportLanguageId ? `&languageId=${reportLanguageId}` : "";
       axios
         .get(
-          `https://lms-backend-30jz.onrender.com/api/admin/study-report?userId=${selectedUserId}&period=${reportPeriod}`,
+          `https://lms-backend-30jz.onrender.com/api/admin/study-report?userId=${selectedUserId}&period=${reportPeriod}${langQuery}`,
         )
         .then((res) => setReportData(res.data))
         .catch(console.error)
         .finally(() => setLoadingReport(false));
     }
-  }, [activeTab, selectedUserId, reportPeriod]);
+  }, [activeTab, selectedUserId, reportPeriod, reportLanguageId]);
 
   const formatDurationVN = (totalSecs) => {
     const hrs = Math.floor(totalSecs / 3600);
@@ -1630,7 +1632,7 @@ function AdminPage({ user }) {
           </form>
         </>
       ) : (
-        /* TAB BÁO CÁO THỜI GIAN HỌC TẬP */
+        /* TAB BÁO CÁO THỜI GIAN HỌC TẬP THEO NGÔN NGỮ */
         <div
           style={{
             background: "#fff",
@@ -1652,7 +1654,13 @@ function AdminPage({ user }) {
             }}
           >
             <div>
-              <label style={{ fontWeight: "bold", display: "block", marginBottom: "5px" }}>
+              <label
+                style={{
+                  fontWeight: "bold",
+                  display: "block",
+                  marginBottom: "5px",
+                }}
+              >
                 Chọn tài khoản học viên:
               </label>
               <select
@@ -1676,7 +1684,44 @@ function AdminPage({ user }) {
             </div>
 
             <div>
-              <label style={{ fontWeight: "bold", display: "block", marginBottom: "5px" }}>
+              <label
+                style={{
+                  fontWeight: "bold",
+                  display: "block",
+                  marginBottom: "5px",
+                }}
+              >
+                Lọc theo ngôn ngữ:
+              </label>
+              <select
+                value={reportLanguageId}
+                onChange={(e) => setReportLanguageId(e.target.value)}
+                style={{
+                  width: "100%",
+                  padding: "10px",
+                  borderRadius: "5px",
+                  border: "1px solid #ccc",
+                  fontSize: "15px",
+                  fontWeight: "bold",
+                }}
+              >
+                <option value="">🌍 Tất cả ngôn ngữ</option>
+                {languages.map((lang) => (
+                  <option key={lang.id} value={lang.id}>
+                    {lang.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                style={{
+                  fontWeight: "bold",
+                  display: "block",
+                  marginBottom: "5px",
+                }}
+              >
                 Xem thống kê theo:
               </label>
               <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
@@ -1730,7 +1775,7 @@ function AdminPage({ user }) {
                 </div>
                 <div
                   style={{
-                    fontSize: "26px",
+                    fontSize: "24px",
                     fontWeight: "bold",
                     color: "#1b5e20",
                     marginTop: "8px",
@@ -1738,10 +1783,40 @@ function AdminPage({ user }) {
                 >
                   ⏱️ Tổng thời gian học: {formatDurationVN(reportData.totalSeconds)}
                 </div>
+
+                {/* THỐNG KÊ RIÊNG TỪNG NGÔN NGỮ */}
+                {reportData.byLanguage && reportData.byLanguage.length > 0 && (
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      justifyContent: "center",
+                      gap: "10px",
+                      marginTop: "15px",
+                    }}
+                  >
+                    {reportData.byLanguage.map((item, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          background: "#fff",
+                          padding: "8px 14px",
+                          borderRadius: "20px",
+                          border: "1px solid #a5d6a7",
+                          fontSize: "14px",
+                          color: "#1b5e20",
+                          fontWeight: "bold",
+                        }}
+                      >
+                        📘 {item.languageName}: {formatDurationVN(item.seconds)}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <h4 style={{ marginBottom: "10px", color: "#333" }}>
-                Chi tiết theo từng ngày:
+                Chi tiết theo từng ngày & ngôn ngữ:
               </h4>
               {reportData.logs.length === 0 ? (
                 <p style={{ color: "#666", fontStyle: "italic" }}>
@@ -1761,6 +1836,9 @@ function AdminPage({ user }) {
                         Ngày
                       </th>
                       <th style={{ padding: "10px", border: "1px solid #ddd" }}>
+                        Ngôn ngữ
+                      </th>
+                      <th style={{ padding: "10px", border: "1px solid #ddd" }}>
                         Thời gian học
                       </th>
                     </tr>
@@ -1770,6 +1848,15 @@ function AdminPage({ user }) {
                       <tr key={log.id}>
                         <td style={{ padding: "10px", border: "1px solid #ddd" }}>
                           {log.date}
+                        </td>
+                        <td
+                          style={{
+                            padding: "10px",
+                            border: "1px solid #ddd",
+                            fontWeight: "bold",
+                          }}
+                        >
+                          {log.language ? log.language.name : "Chưa phân loại"}
                         </td>
                         <td
                           style={{

@@ -773,7 +773,7 @@ function LessonPage({ user }) {
       }
     }, 5000);
     return () => clearInterval(interval);
-  }, [maxWatched, lessonId, user.id]);
+  }, [lessonId, user.id]);
 
   // 🛠️ LOGIC BỘ ĐẾM THỜI GIAN 20s
   useEffect(() => {
